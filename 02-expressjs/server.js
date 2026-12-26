@@ -12,6 +12,11 @@ let cars = [
 ]
 
 app.use(express.json());
+app.use((req, _res, next) => {
+    const timestamp = new Date().toISOString();
+    console.log(`[${timestamp}, ${req.method}, ${req.url}]`)
+    next();
+})
 app.use("/api/v1/cars", router);
 
 router.get("/", (_req, res) => {
@@ -19,9 +24,21 @@ router.get("/", (_req, res) => {
 });
 
 router.post("/", (req, res) => {
-    const car = req.body;
-    cars.push(car);
-    res.send('Car created');
+    const { make, model, year, price } = req.body;
+    if (!make || !model || !year || !price) {
+        return res.status(400).json({ error: "Missing fields" });
+    }
+
+    const newCar = {
+        id: cars.length + 1,
+        make,
+        model,
+        year: Number(year),
+        price: Number(price)
+    }
+
+    cars.push(newCar);
+    res.status(201).json(newCar);
 })
 
 router.put("/:id", (req, res) => {
@@ -30,10 +47,10 @@ router.put("/:id", (req, res) => {
 
     if (foundCar) {
         Object.assign(foundCar, req.body)
-        return res.send('Car updated');
+        return res.status(200).json(foundCar);
     }
 
-    res.status(404).send('Not found');
+    res.status(404).json({ error: "Car not found" });
 })
 
 router.delete("/:id", (req, res) => {
@@ -41,11 +58,11 @@ router.delete("/:id", (req, res) => {
     const index = cars.findIndex(car => car.id === carId);
 
     if (index !== -1) {
-        cars.splice(index, 1);
-        return res.send('Car deleted');
+        const deletedCar = cars.splice(index, 1)[0];
+        return res.status(200).json({ message: "Car deleted sucessfully", car: deletedCar });
     }
- 
-    res.status(404).send('Not found');
+
+    res.status(404).json({ error: "Car not found" });
 })
 
 router.get("/:id", (req, res) => {
@@ -53,10 +70,10 @@ router.get("/:id", (req, res) => {
     const foundCar = cars.find(car => car.id === carId)
 
     if (foundCar) {
-        return res.json(foundCar)
+        return res.status(200).json(foundCar)
     }
 
-    res.status(404).send("car not found");
+    res.status(404).json({ error: "Car not found" });
 })
 
 app.listen(port, () => `Server listening on port ${port}`)
